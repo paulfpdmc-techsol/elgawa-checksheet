@@ -9097,7 +9097,7 @@ function _attendancePage(pdf,date,attData){
       const w=attData.workers[n];
       if(w.present)present++;else absent++;
       if(w.autoRegistered)captured++;
-      rows.push([i+1,n,w.timeIn||"—",w.timeOut||"—",w.shift==="night"?"Night":"Day",w.present?"Present":"Absent",w.autoRegistered?"Team sheet":(w.confirmedByAdmin?"Admin":"Lead/Admin")]);
+      rows.push([i+1,n,w.timeIn||"—",w.timeOut||"—",w.shift==="night"?"Night":"Day",w.present?"Present":_cfWhyText(_cfWhy(w,date)),w.autoRegistered?"Team sheet":(w.confirmedByAdmin?"Admin":"Lead/Admin")]);
     });
   }
   if(rows.length===0){
@@ -10774,7 +10774,7 @@ function renderWeeklyRegister(refDate){
         const w=weekData[i].data.workers&&weekData[i].data.workers[name];
         const p=w&&w.present;
         if(p){worked++;dailyTotals[i]++}
-        html+='<td class="'+(p?'present':'absent')+'">'+(p?'✓':'—')+'</td>';
+        html+='<td class="'+(p?'present':'absent')+'">'+(p?'✓':(w&&w.why&&w.why!=="absent"?({leave:'L',sick:'S',off:'OFF'})[w.why]||'—':'—'))+'</td>';
       });
       // Saturday
       const satW=weekData[5].data.workers&&weekData[5].data.workers[name];
@@ -10910,8 +10910,8 @@ function generateDailyAttPDF(){
     let src="";
     if(w.selfSignIn)src="Self sign-in (approved)";
     else if(w.present&&w.markedBy)src="Captured by "+w.markedBy;
-    if(w.present){present++;if(w.shift==="night")night++}else absent++;
-    body.push([String(idx),name,w.shift==="night"?"Night":"Day",w.present?(w.timeIn||""):"",w.present?(w.timeOut||""):"",w.present?{content:"Present",styles:{textColor:[21,120,60],fontStyle:"bold"}}:{content:"Absent",styles:{textColor:[180,60,60]}},src]);
+    if(w.present){present++;if(w.shift==="night")night++}else if(_cfWhy(w,date)==="absent")absent++;
+    body.push([String(idx),name,w.shift==="night"?"Night":"Day",w.present?(w.timeIn||""):"",w.present?(w.timeOut||""):"",w.present?{content:"Present",styles:{textColor:[21,120,60],fontStyle:"bold"}}:{content:_cfWhyText(_cfWhy(w,date)),styles:{textColor:(_cfWhy(w,date)==="absent"?[180,60,60]:[100,100,100])}},src]);
   });
   pdf.autoTable({head:[["#","Worker","Shift","In","Out","Status","Source"]],body:body,startY:y,margin:{left:M,right:M},styles:{fontSize:8,cellPadding:2},headStyles:{fillColor:[15,110,86],textColor:255,fontStyle:"bold"},alternateRowStyles:{fillColor:[248,250,252]},theme:"grid"});
   y=pdf.lastAutoTable.finalY+7;
@@ -13106,11 +13106,12 @@ function _mpTick(key,st,val){
 // Build: v205 — EVERY JOB ON CREWFLOW. Dioptra v9.72 publishes the live jobs to /pm/crewplan/_jobs = {pid:{n,c,k,o}}. The sign-in screen asks "Which job are you on today?" (the last one is kept on the phone); the choice goes with the sign-in (/selfAttendance/<date>/<login>.job, jobName, jobAt) and can be changed during the day. Dioptra puts the man on that job unless the office moves him. With one job there is nothing to choose; with no list (older Dioptra) the screen is as before.
 // v205: a day-shift sign-out typed before the sign-in (02:00 for 2 pm) is read as the afternoon, in the register and in the self sign-in edit, with a note.
 // Build: v206 — HIS OWN JOBS ONLY. The picker reads /pm/crewplan/<login>/_jobs, the list Dioptra v9.73 keeps for each man (where he is placed, his My plan, where he worked lately, and what Paul adds or hides). The shared list is gone. No list for him: no picker, sign in as before.
+// Build: v212 — LEAVE, SICK, DAY OFF; WEEKENDS READ OFF, NOT ABSENT; YOSLANDY ONE NAME; RENAMED LOGINS REFRESH.
 // Build: v211 — ONE MAN, ONE NAME. A sign-in under an old spelling (Julio Carballo, Jose González, Yuniel Larosa) lands on the register row Paul uses (Julio Caraballo, José González, Yuniel La Rosa Lopez): accents, case and spacing ignored, a one-letter slip folded when unique; Self Sign-In Records show the register name; lost confirmed sign-ins are put on the register.
 // Build: v210 — USER SYNC WORKS AGAIN. Names in the on/off list are encoded for Firebase ("Jose N. Queipo" made every /appUsers save fail with HTTP 400, silently, since v208).
 // Build: v209 — A WORKER TAKEN OFF STAYS OFF ON EVERY PHONE. Every change to the removed-workers list is stamped and synced (Settings roster x never synced).
 // Build: v207 — TEAM SHEETS RESPECT SWITCHED-OFF MEN. Submitting a team sheet marks every name on its manpower list present. A man deactivated or removed here was still put on the register that way (Gean Marquez, 13 Oct). Now he is skipped. Each name a sheet adds carries sheetBy (the lead) and, when it is not on the worker list (typed under Other, like "Carlo Manrique" on 26 Oct), unlisted:true, so Dioptra can ask about it.
-const APP_VERSION="v211";
+const APP_VERSION="v212";
 // Show the real version everywhere from one source, so the login/settings tags
 // can never drift out of date again (they read APP_VERSION on load).
 try{["loginVersionTag","settingsVersionTag"].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent="App version "+APP_VERSION;});}catch(e){}
@@ -14049,8 +14050,8 @@ function _renderHrAttBody(date,data,payData,selfAll){
     const isPresent=!!w.present||viaPay;
     const selfRec=selfByName[n.toLowerCase()];
     const isPending=!isPresent&&!!selfRec;
-    if(isPresent)present++;else if(isPending)pendingC++;else absent++;
-    return{name:n,present:isPresent,pending:isPending,timeIn:w.timeIn||(selfRec?selfRec.in:""),timeOut:w.timeOut||(selfRec?selfRec.out:""),shift:w.shift||"day",viaPay:viaPay};
+    if(isPresent)present++;else if(isPending)pendingC++;else if(_cfWhy(w,date)==="absent")absent++;
+    return{name:n,present:isPresent,pending:isPending,timeIn:w.timeIn||(selfRec?selfRec.in:""),timeOut:w.timeOut||(selfRec?selfRec.out:""),shift:w.shift||"day",viaPay:viaPay,why:_cfWhy(isPresent?{present:true}:w,date)};
   });
   rows.sort((a,b)=>((a.present?0:a.pending?1:2)-(b.present?0:b.pending?1:2))||a.name.localeCompare(b.name));
   const updStamp=data.updatedAt?new Date(data.updatedAt).toLocaleString():"not yet for this date";
@@ -14062,7 +14063,7 @@ function _renderHrAttBody(date,data,payData,selfAll){
     +'<div style="font-size:9px;color:var(--grey);text-align:center;margin-bottom:8px">Register updated: '+escHtml(updStamp)+' · Pending = signed in, awaiting admin approval · App '+APP_VERSION+'</div>';
   if(!rows.length)html+='<div class="empty" style="text-align:center;color:var(--grey);padding:16px">'+t("hrNoAtt")+'</div>';
   rows.forEach((r,i)=>{
-    const pill=r.present?'<span class="hr-att-pill" style="background:#d4edda;color:#155724">'+t("hrPresent")+(r.shift==="night"?' 🌙':'')+'</span>':r.pending?'<span class="hr-att-pill" style="background:#fff0c9;color:#8a6100">⏳ Pending</span>':'<span class="hr-att-pill" style="background:#f8d7da;color:#721c24">'+t("hrAbsent")+'</span>';
+    const pill=r.present?'<span class="hr-att-pill" style="background:#d4edda;color:#155724">'+t("hrPresent")+(r.shift==="night"?' 🌙':'')+'</span>':r.pending?'<span class="hr-att-pill" style="background:#fff0c9;color:#8a6100">⏳ Pending</span>':_cfPill(r.why);
     const times=(r.present||r.pending)?(r.viaPay?'<span style="font-size:10px;color:var(--grey);white-space:nowrap;margin-right:4px;font-style:italic">via pay</span>':'<span style="font-size:11px;color:var(--grey);white-space:nowrap;margin-right:4px">'+(r.timeIn||'--')+' → '+(r.timeOut||'--')+'</span>'):'';
     html+='<div class="hr-row"><span style="font-size:10px;color:var(--grey);width:20px;flex-shrink:0">'+(i+1)+'</span><span class="hr-mem-name">'+escHtml(r.name)+'</span>'+times+pill+'</div>';
   });
@@ -14138,7 +14139,7 @@ function downloadHrAttendanceExcel(){
     try{
       const rows=[["ELGAWA GUYANA INC. — Daily Attendance",""],["Date",snap.date],[]];
       rows.push(["#","Name","Status","Time In","Time Out","Shift"]);
-      snap.rows.forEach((r,i)=>rows.push([i+1,r.name,r.present?"Present":"Absent",r.present?(r.timeIn||""):"",r.present?(r.timeOut||""):"",r.shift==="night"?"Night":"Day"]));
+      snap.rows.forEach((r,i)=>rows.push([i+1,r.name,r.present?"Present":(r.pending?"Pending":_cfWhyText(r.why)),r.present?(r.timeIn||""):"",r.present?(r.timeOut||""):"",r.shift==="night"?"Night":"Day"]));
       rows.push([]);
       rows.push(["Present",snap.present,"Absent",snap.absent,"Total",snap.rows.length]);
       const ws=XLSX.utils.aoa_to_sheet(rows);
@@ -14164,7 +14165,7 @@ function downloadHrAttendancePDF(){
       y=34;
       pdf.setTextColor(40);pdf.setFontSize(10);pdf.setFont(undefined,"bold");
       pdf.text("Present: "+snap.present+"    Absent: "+snap.absent+"    Total: "+snap.rows.length,M,y);
-      const bodyRows=snap.rows.map((r,i)=>[String(i+1),r.name,r.present?"Present":"Absent",r.present?(r.timeIn||"--"):"",r.present?(r.timeOut||"--"):"",r.shift==="night"?"Night":"Day"]);
+      const bodyRows=snap.rows.map((r,i)=>[String(i+1),r.name,r.present?"Present":(r.pending?"Pending":_cfWhyText(r.why)),r.present?(r.timeIn||"--"):"",r.present?(r.timeOut||"--"):"",r.shift==="night"?"Night":"Day"]);
       pdf.autoTable({startY:y+4,margin:{left:M,right:M},
         head:[["#","Name","Status","In","Out","Shift"]],body:bodyRows,
         headStyles:{fillColor:[126,91,181],fontSize:8},bodyStyles:{fontSize:8},theme:"grid",
@@ -15540,6 +15541,182 @@ function usDecNames(nm){ var out={}; Object.keys(nm||{}).forEach(function(k){ va
       }catch(e){}
       return r;
     };
+  }
+})();
+
+// v212: LEAVE, SICK, DAY OFF AND WEEKENDS. Paul, 9 Dec: the register only knew
+// Present and Absent. Hosea, Shanic, Antwan and Akeem don't have to work
+// Saturdays, so a Saturday they stayed home showed them Absent. Now:
+//  - a man not on site carries a reason: Absent, Leave, Sick or Day off. The admin
+//    taps his status on the register to pick it. It is kept on his register line
+//    ("why"), so Dioptra reads it too;
+//  - Saturday and Sunday: a man not on site and not given a reason reads "Off",
+//    never Absent, in the register, its counts, the Day PDF and the HR screen;
+//  - Yorlandis / Yoslandy is one man, Yoslandy Castellanos Estenoz. A sign-in or
+//    team sheet under the old names lands on his line, and opening Attendance as
+//    admin joins the old lines since 1 Oct into his, once;
+//  - an open app picks up a renamed login, so a phone never keeps signing in
+//    under an old name.
+var CF_WHY={present:{t:"Present",c:"#155724",b:"#d4edda"},absent:{t:"Absent",c:"#721c24",b:"#f8d7da"},leave:{t:"Leave",c:"#5b21b6",b:"#ede9fe"},sick:{t:"Sick",c:"#9a3412",b:"#ffedd5"},off:{t:"Off",c:"#555",b:"#eceff1"}};
+function _cfWeekend(date){try{var g=new Date(String(date)+"T12:00:00").getDay();return g===0||g===6}catch(e){return false}}
+function _cfWhy(w,date){
+  if(w&&w.present)return "present";
+  if(w&&w.why&&CF_WHY[w.why]&&w.why!=="present")return w.why;
+  return _cfWeekend(date)?"off":"absent";
+}
+function _cfWhyText(k){return (CF_WHY[k]||CF_WHY.absent).t}
+function _cfPill(k){var K=CF_WHY[k]||CF_WHY.absent;return '<span class="hr-att-pill" style="background:'+K.b+';color:'+K.c+'">'+K.t+'</span>'}
+function _cfWhyPick(name){
+  var data=_getCurrentAttData();if(data.verified){showToast("🔒 Unlock the day first");return}
+  var w=(data.workers||{})[name]||{},cur=_cfWhy(w,_attDate);
+  var btn=function(k){var K=CF_WHY[k];return '<button type="button" onclick="_cfSetWhy(this,\''+String(name).replace(/\\/g,"\\\\").replace(/'/g,"\\'")+'\',\''+k+'\')" style="display:block;width:100%;margin:6px 0;padding:11px;border-radius:12px;border:2px solid '+(k===cur?K.c:'transparent')+';background:'+K.b+';color:'+K.c+';font-weight:800;font-size:14px;cursor:pointer">'+K.t+'</button>'};
+  showModal(escHtml(name),'<span style="font-size:12px;color:var(--grey)">Not on site. Why?</span>'+["absent","leave","sick","off"].map(btn).join(""),null,{okText:"Close",cancelText:"Cancel"});
+}
+function _cfSetWhy(el,name,kind){
+  var data=_getCurrentAttData();
+  if(!data.workers[name])data.workers[name]={present:false,timeIn:"",timeOut:"",shift:"day"};
+  var w=data.workers[name];
+  w.present=false;w.timeIn="";w.timeOut="";w.why=kind;
+  w.whyBy=(currentUser&&currentUser.username)||"admin";w.whyAt=Date.now();
+  _attData=data;saveAttendanceLocal(_attDate,data);
+  try{var ov=el&&el.closest(".modal-overlay");if(ov)ov.remove()}catch(e){}
+  _renderAttendanceUI(_attDate,getWorkerRoster(),_attData,document.getElementById("attList"),document.getElementById("attActions"),document.getElementById("attSummary"));
+  try{renderWeeklyRegister(_attDate)}catch(e){}
+  _attAutoCloudSave();
+  showToast(name+": "+_cfWhyText(kind));
+}
+(function(){
+  // the register: status shows the reason; admin taps it to change
+  if(typeof _renderAttendanceUI==="function"){
+    var _r=_renderAttendanceUI;
+    _renderAttendanceUI=function(date,roster,data,container,actions,summary){
+      var out=_r.apply(this,arguments);
+      try{
+        var isAdmin=currentUser&&currentUser.role==="Project Lead",locked=data&&data.verified===true;
+        var n={present:0,absent:0,leave:0,off:0};
+        container.querySelectorAll(".att-row").forEach(function(row){
+          var cb=row.querySelector(".att-check"),st=row.querySelector(".att-status");if(!cb||!st)return;
+          var name=cb.dataset.worker,w=(data.workers||{})[name],k=_cfWhy(w,date);
+          n[k==="sick"?"leave":k]++;
+          if(k==="present")return;
+          var K=CF_WHY[k];
+          st.textContent=k==="absent"?st.textContent:K.t;
+          if(k!=="absent"){st.style.background=K.b;st.style.color=K.c}
+          if(k==="off")row.style.opacity=".72";
+          if(isAdmin&&!locked){
+            st.style.cursor="pointer";st.title="Tap: absent, leave, sick or day off";
+            st.style.textDecoration="underline dotted";
+            st.onclick=function(){_cfWhyPick(name)};
+          }
+        });
+        if(summary){
+          var cell=function(v,l,c){return '<div class="att-stat"><div class="num" style="color:'+c+'">'+v+'</div><div class="lbl">'+l+'</div></div>'};
+          summary.innerHTML=cell(n.present,"Present","var(--teal)")+cell(n.absent,"Absent","#e74c3c")
+            +(n.leave?cell(n.leave,"Leave / sick","#6d28d9"):"")+(n.off||_cfWeekend(date)?cell(n.off,"Off","#777"):"")
+            +'<div class="att-stat"><div class="num">'+(locked?'✅':'⏳')+'</div><div class="lbl">'+(locked?'Verified':'Pending')+'</div></div>';
+        }
+      }catch(e){}
+      return out;
+    };
+  }
+  // ticking a man present clears his reason
+  if(typeof updateAttWorker==="function"){
+    var _u=updateAttWorker;
+    updateAttWorker=function(cb){
+      try{if(cb&&cb.checked){var d=_getCurrentAttData(),w=d.workers&&d.workers[cb.dataset.worker];if(w){delete w.why;delete w.whyBy;delete w.whyAt}}}catch(e){}
+      return _u.apply(this,arguments);
+    };
+  }
+  if(typeof markAllAttendance==="function"){
+    var _m=markAllAttendance;
+    markAllAttendance=function(present){
+      try{if(present){var d=_getCurrentAttData();Object.keys(d.workers||{}).forEach(function(k){var w=d.workers[k];if(w){delete w.why;delete w.whyBy;delete w.whyAt}})}}catch(e){}
+      return _m.apply(this,arguments);
+    };
+  }
+
+  // one man: Yoslandy Castellanos Estenoz
+  var YOS="Yoslandy Castellanos Estenoz";
+  var CF_SAME={"yorlandis":YOS,"yoslandy":YOS,"yorlandis castellanos":YOS,"yorlandis castellano":YOS,"yoslandy castellanos":YOS,"yorlandis castellanos estenoz":YOS};
+  var _f=function(s){s=String(s==null?"":s);try{s=s.normalize("NFD")}catch(e){}return s.replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()};
+  if(typeof _canonWorker==="function"){
+    var _c=_canonWorker;
+    _canonWorker=function(name){var hit=name&&CF_SAME[_f(name)];return hit||_c(name)};
+    window._cwSame=function(a,b){return _f(_canonWorker(a))===_f(_canonWorker(b))};
+  }
+  window._cf212Fold=function(W){
+    // joins the old-name lines of one day into the man's line; returns true if it changed
+    if(!W)return false;
+    var lines=Object.keys(W).filter(function(k){return CF_SAME[_f(k)]&&k!==CF_SAME[_f(k)]});
+    if(!lines.length)return false;
+    lines.forEach(function(k){
+      var to=CF_SAME[_f(k)],a=W[k]||{},b=W[to];
+      if(!b){W[to]=a;delete W[k];return}
+      if(a.present&&!b.present){var keep=b;W[to]=Object.assign({},a);if(keep.why)W[to].why=keep.why;b=W[to]}
+      else if(a.present&&b.present){
+        if(a.timeIn&&(!b.timeIn||a.timeIn<b.timeIn))b.timeIn=a.timeIn;
+        if(a.timeOut&&(!b.timeOut||a.timeOut>b.timeOut))b.timeOut=a.timeOut;
+        if(a.selfSignIn)b.selfSignIn=true;if(a.confirmedByAdmin)b.confirmedByAdmin=true;
+      }
+      b.mergedFrom=(b.mergedFrom||[]).concat([k]).filter(function(x,i,s){return s.indexOf(x)===i});
+      delete W[k];
+    });
+    return true;
+  };
+  // the day being edited folds as it loads
+  if(typeof cloudLoadAttendance==="function"){
+    var _cl=cloudLoadAttendance;
+    cloudLoadAttendance=function(date){return _cl(date).then(function(d){try{if(d&&d.workers)window._cf212Fold(d.workers)}catch(e){}return d})};
+  }
+  // once, as admin: every day since 1 Oct
+  window._cf212Sweep=function(){
+    try{
+      if(!(currentUser&&currentUser.role==="Project Lead"))return;
+      if(localStorage.getItem("cf212_fold")==="done")return;
+      var fb=getFirebaseUrl();if(!fb)return;
+      localStorage.setItem("cf212_fold","run");
+      var days=[],d=new Date("2026-10-01T12:00:00"),end=getGuyanaDate();
+      while(d.toISOString().slice(0,10)<=end&&days.length<200){days.push(d.toISOString().slice(0,10));d.setDate(d.getDate()+1)}
+      var fixed=0,chain=Promise.resolve();
+      days.forEach(function(day){
+        chain=chain.then(function(){
+          return fetch(fb+"/attendance/"+day+".json").then(fbJson).then(function(raw){
+            if(!raw||!raw.workers)return;
+            var dec=_decWorkers(JSON.parse(JSON.stringify(raw)));
+            if(!window._cf212Fold(dec.workers))return;
+            return fetch(fb+"/attendance/"+day+"/workers.json",{method:"PUT",body:JSON.stringify(_encWorkers(dec).workers),headers:{"Content-Type":"application/json"}})
+              .then(function(r){if(r.ok){fixed++;try{var loc=loadAttendance(day);if(loc&&loc.workers){window._cf212Fold(loc.workers);localStorage.setItem(getAttendanceKey(day),JSON.stringify(loc))}}catch(e){}}});
+          }).catch(function(){});
+        });
+      });
+      chain.then(function(){
+        localStorage.setItem("cf212_fold","done");
+        if(fixed)showToast("Yoslandy Castellanos Estenoz: "+fixed+" day"+(fixed===1?"":"s")+" joined into one line");
+        if(fixed&&_attDate){_attData=null;var dt=_attDate;_attDate=null;try{renderAttendanceTab()}catch(e){}}
+      });
+    }catch(e){}
+  };
+  if(typeof renderAttendanceTab==="function"){
+    var _ra=renderAttendanceTab;
+    renderAttendanceTab=function(){var r=_ra.apply(this,arguments);try{setTimeout(window._cf212Sweep,1500)}catch(e){}return r};
+  }
+
+  // a renamed login: the open app takes the new name
+  var _nameFresh=function(){
+    try{
+      if(!currentUser||!currentUser.username)return;
+      var U=getUsers(),me=U[currentUser.username];
+      if(me&&me.name&&me.name!==currentUser.name){
+        currentUser.name=me.name;
+        localStorage.setItem("elg_user",JSON.stringify(currentUser));
+        var hd=document.getElementById("dashName")||document.getElementById("userName");if(hd)hd.textContent=me.name;
+      }
+    }catch(e){}
+  };
+  window._cf212NameFresh=_nameFresh;
+  if(typeof showDash==="function"){
+    var _sd=showDash;
+    showDash=function(){_nameFresh();var r=_sd.apply(this,arguments);setTimeout(_nameFresh,6000);setTimeout(_nameFresh,20000);return r};
   }
 })();
 
