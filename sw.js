@@ -1,4 +1,4 @@
-const CACHE_NAME = "elgawa-checksheet-v212";
+const CACHE_NAME = "crewflow-v213";
 const ASSETS = ["./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./logo-letterhead.png"];
 // PDF + rendering libraries — precached so PDF buttons work on weak signal/offline
 const CDN_ASSETS = [
@@ -70,7 +70,7 @@ self.addEventListener("fetch", e => {
 
 // Push notifications
 self.addEventListener("push", e => {
-  const data = e.data ? e.data.json() : { title: "ELGAWA Checksheet", body: "Time to fill in your daily checksheet!" };
+  const data = e.data ? e.data.json() : { title: "CrewFlow", body: "Time to fill in your daily checksheet!" };
   e.waitUntil(self.registration.showNotification(data.title, {
     body: data.body,
     icon: "./icon-192.png",
