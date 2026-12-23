@@ -1,5 +1,5 @@
-const CACHE_NAME = "crewflow-v217";
-const ASSETS = ["./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./logo-letterhead.png"];
+const CACHE_NAME = "crewflow-v218";
+const ASSETS = ["./index.html", "./manifest.json", "./icon-cf-192.png", "./icon-cf-512.png", "./icon-cf-maskable-512.png", "./logo-letterhead.png"];
 // PDF + rendering libraries — precached so PDF buttons work on weak signal/offline
 const CDN_ASSETS = [
   "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
@@ -73,8 +73,8 @@ self.addEventListener("push", e => {
   const data = e.data ? e.data.json() : { title: "CrewFlow", body: "Time to fill in your daily checksheet!" };
   e.waitUntil(self.registration.showNotification(data.title, {
     body: data.body,
-    icon: "./icon-192.png",
-    badge: "./icon-192.png",
+    icon: "./icon-cf-192.png",
+    badge: "./icon-cf-192.png",
     vibrate: [200, 100, 200]
   }));
 });

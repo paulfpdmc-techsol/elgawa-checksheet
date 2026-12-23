@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="CrewFlow">
-<link rel="apple-touch-icon" href="icon-maskable-512.png">
+<link rel="apple-touch-icon" href="icon-cf-maskable-512.png">
 <link rel="manifest" href="manifest.json">
 <title>CrewFlow</title>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -6094,7 +6094,7 @@ o.connect(g)
 g.connect(ctx.destination)
 o.start(t0+p[1])
 o.stop(t0+p[1]+.55)})}catch(e){}}function _fireReminder(title,body,tag){try{if(navigator.vibrate)navigator.vibrate([300,120,300,120,300])}catch(e){}_playChime()
-try{showToast("🔔 "+body)}catch(e){}try{if("Notification"in window&&Notification.permission==="granted"){if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(reg=>{reg.showNotification(title,{body:body,icon:"icon-192.png",badge:"icon-192.png",tag:tag,vibrate:[300,120,300,120,300]})}).catch(()=>{try{new Notification(title,{body:body,icon:"icon-192.png"})}catch(e){}})}else{new Notification(title,{body:body,icon:"icon-192.png"})}}}catch(e){}}function scheduleNotification(){if(window._remTimers)window._remTimers.forEach(x=>clearTimeout(x))
+try{showToast("🔔 "+body)}catch(e){}try{if("Notification"in window&&Notification.permission==="granted"){if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(reg=>{reg.showNotification(title,{body:body,icon:"icon-cf-192.png",badge:"icon-cf-192.png",tag:tag,vibrate:[300,120,300,120,300]})}).catch(()=>{try{new Notification(title,{body:body,icon:"icon-cf-192.png"})}catch(e){}})}else{new Notification(title,{body:body,icon:"icon-cf-192.png"})}}}catch(e){}}function scheduleNotification(){if(window._remTimers)window._remTimers.forEach(x=>clearTimeout(x))
 window._remTimers=[]
 if(localStorage.getItem("elg_notif")!=="on")return
 const sheetTime=localStorage.getItem("elg_notif_time")||"16:30"
@@ -8258,7 +8258,7 @@ _cfDb("/cover/"+(w||"off--"+lead),"PUT",{lead:lead,leadName:us[lead].name,from:f
 qrWho()}).catch(()=>showToast("⚠ "+t("cfSyncFail")))},{okText:qt("save")})}function qrOnSite(lead){const d=getGuyanaDate(),from=_qrWhoDay&&_qrWhoDay<d?_qrWhoDay:d,n=(getUsers()[lead]||{}).name||lead
 _cfDb("/cover/on--"+lead,"PUT",{lead:lead,leadName:n,from:from,until:_mpDay(d,30)}).then(()=>{showToast("✅ "+n+": "+qt("onsite"))
 qrWho()}).catch(()=>showToast("⚠ "+t("cfSyncFail")))}function qrEndCover(w){_cfDb("/cover/"+w,"DELETE").then(qrWho).catch(()=>showToast("⚠ "+t("cfSyncFail")))}function qrRemind(u,day){const x=getUsers()[u]||{},n=String(x.name||u).split(" ")[0],d=new Date(day+"T12:00:00").toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"})
-window.open("https://wa.me/"+(x.phone||"")+"?text="+encodeURIComponent("Hola "+n+", falta tu reporte del "+d+". Abre CrewFlow y toca «Falta un reporte». Es un minuto: "+cfAppLink()),"_blank")}const APP_VERSION="v217"
+window.open("https://wa.me/"+(x.phone||"")+"?text="+encodeURIComponent("Hola "+n+", falta tu reporte del "+d+". Abre CrewFlow y toca «Falta un reporte». Es un minuto: "+cfAppLink()),"_blank")}const APP_VERSION="v218"
 try{["loginVersionTag","settingsVersionTag"].forEach(id=>{const el=document.getElementById(id)
 if(el)el.textContent="App version "+APP_VERSION})}catch(e){}const WORKER_ALIASES={}
 function _canonWorker(name){if(!name)return name
